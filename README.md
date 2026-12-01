@@ -77,9 +77,12 @@ npm install
 npm run build   # type-checks, embeds the DSH-side packages, bundles main.js
 ```
 
-`main.js`, `manifest.json` and `styles.css` are the release artifacts. Each commit that should ship
-to the DSH side ships a `.tgz` per package on the release, built with `npm pack` inside the package
-directory.
+`main.js`, `manifest.json` and `styles.css` are the release artifacts. Pushing a tag runs
+`.github/workflows/release.yml`, which builds from that commit, attests provenance and publishes a
+release carrying exactly those three files — verify with
+`gh attestation verify main.js -R noir-hedgehog/DeepseekHarnessEmbed`. The DSH-side packages are
+published to npm separately (`npm publish` inside each package directory); Obsidian never downloads
+them from a release.
 
 ## 中文速览
 
