@@ -59,7 +59,7 @@ export class WebPreviewView extends ItemView {
     el.empty();
     el.addClass("dsh-embed-web-preview");
     if (!this.filePath) return;
-    const wv = document.createElement("webview");
+    const wv = el.createEl("webview" as keyof HTMLElementTagNameMap) as HTMLElement;
     // Encode each path segment independently so POSIX separators survive.
     wv.setAttribute(
       "src",

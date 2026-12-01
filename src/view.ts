@@ -3,6 +3,11 @@ import type DshEmbedPlugin from "./main";
 
 export const VIEW_TYPE_DSH_EMBED = "dsh-embed-view";
 
+/** The one Node API this view touches, typed locally (no @types/node in the bundle). */
+interface NodeChildProcess {
+  exec: (command: string, callback: (error: { message: string } | null) => void) => void;
+}
+
 export class DshEmbedView extends ItemView {
   /** The live embed iframe, when rendered. */
   frame: HTMLIFrameElement | null = null;
@@ -162,14 +167,14 @@ export class DshEmbedView extends ItemView {
     try {
       const req = (window as unknown as { require?: (id: string) => unknown }).require;
       if (!req) throw new Error("node require unavailable");
-      const { exec } = req("child_process") as typeof import("child_process");
+      const { exec } = req("child_process") as NodeChildProcess;
       exec(command, (error) => {
         if (error) new Notice(`DSH start failed: ${error.message}`);
       });
       new Notice("Starting DSH…");
       // Poll until the server answers, then reload the frame.
       for (let i = 0; i < 30; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => window.setTimeout(r, 1000));
         if (await this.probe(this.plugin.settings.serverUrl)) {
           await this.render();
           return;

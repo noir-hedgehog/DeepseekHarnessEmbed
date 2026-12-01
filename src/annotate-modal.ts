@@ -34,7 +34,7 @@ export class AnnotateModal extends Modal {
     const { relPath, fromLine, toLine, selection } = this.payload;
 
     contentEl.createEl("h3", { text: "发送到 DeepSeek Harness" });
-    contentEl.createEl("div", {
+    contentEl.createDiv({
       cls: "dsh-embed-annotate-src",
       text: `${relPath} · 第 ${fromLine}–${toLine} 行`,
     });

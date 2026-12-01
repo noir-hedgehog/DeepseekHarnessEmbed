@@ -1,4 +1,4 @@
-import { App, Editor, FileSystemAdapter, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf } from "obsidian";
+import { App, Editor, FileSystemAdapter, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf } from "obsidian";
 import { DshEmbedView, VIEW_TYPE_DSH_EMBED } from "./view";
 import { WebPreviewView, VIEW_TYPE_WEB_PREVIEW } from "./web-preview-view";
 import { AnnotateModal, AnnotateAction } from "./annotate-modal";
@@ -60,6 +60,33 @@ function nodeRequire(): ((id: string) => unknown) | null {
   return typeof req === "function" ? req : null;
 }
 
+// The slice of Node's fs / os / path this plugin uses. Declared here instead of
+// borrowing `typeof import("fs")`: the bundle carries no @types/node, and an
+// untyped `require("fs")` widens every value it touches to `any`.
+
+interface NodeFs {
+  openSync(path: string, flags: string): number;
+  fstatSync(fd: number): { size: number };
+  readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position: number): number;
+  closeSync(fd: number): void;
+  existsSync(path: string): boolean;
+  readFileSync(path: string, encoding: string): string;
+  writeFileSync(path: string, data: string, encoding?: string): void;
+  appendFileSync(path: string, data: string, encoding?: string): void;
+  mkdirSync(path: string, options?: { recursive?: boolean }): unknown;
+  readlinkSync(path: string): string;
+  rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
+  symlinkSync(target: string, path: string): void;
+}
+
+interface NodeOs {
+  homedir(): string;
+}
+
+interface NodePath {
+  join(...parts: string[]): string;
+}
+
 /**
  * Expand a leading `~` using the host user's home directory. Leaves the path
  * untouched when Node is unavailable (mobile/unsupported hosts) so the caller
@@ -70,7 +97,7 @@ function expandHome(raw: string): string {
   if (!p.startsWith("~")) return p;
   const req = nodeRequire();
   if (!req) return p;
-  const os = req("os") as typeof import("os");
+  const os = req("os") as NodeOs;
   return p.replace(/^~/, os.homedir());
 }
 
@@ -78,14 +105,14 @@ function expandHome(raw: string): string {
 function readLogTail(path: string): string {
   const req = nodeRequire();
   if (!req) return "";
-  const fs = req("fs") as typeof import("fs");
+  const fs = req("fs") as NodeFs;
   const fd = fs.openSync(path, "r");
   try {
     const size = fs.fstatSync(fd).size;
     const start = Math.max(0, size - 1024 * 1024);
-    const buf = Buffer.alloc(size - start);
+    const buf = new Uint8Array(size - start);
     fs.readSync(fd, buf, 0, buf.length, start);
-    return buf.toString("utf8");
+    return new TextDecoder().decode(buf);
   } finally {
     fs.closeSync(fd);
   }
@@ -106,7 +133,11 @@ export default class DshEmbedPlugin extends Plugin {
   private queuedText: { text: string; mode: AnnotateAction } | null = null;
 
   async onload(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    this.settings = Object.assign(
+      {},
+      DEFAULT_SETTINGS,
+      (await this.loadData()) as Partial<DshEmbedSettings> | null,
+    );
 
     this.registerView(VIEW_TYPE_DSH_EMBED, (leaf) => new DshEmbedView(leaf, this));
     this.registerView(VIEW_TYPE_WEB_PREVIEW, (leaf) => new WebPreviewView(leaf));
@@ -132,7 +163,7 @@ export default class DshEmbedPlugin extends Plugin {
       editorCheckCallback: (checking, editor, view) => {
         const sel = editor.getSelection();
         if (!sel || !sel.trim()) return false;
-        if (!checking) this.openAnnotate(editor, view);
+        if (!checking) this.openAnnotate(editor);
         return true;
       },
     });
@@ -144,7 +175,7 @@ export default class DshEmbedPlugin extends Plugin {
           item
             .setTitle("发送到 DeepSeek Harness…")
             .setIcon("bot")
-            .onClick(() => this.openAnnotate(editor, view));
+            .onClick(() => this.openAnnotate(editor));
         });
       }),
     );
@@ -206,7 +237,7 @@ export default class DshEmbedPlugin extends Plugin {
 
   private serverPaths() {
     const req = nodeRequire();
-    const path = req ? (req("path") as typeof import("path")) : null;
+    const path = req ? (req("path") as NodePath) : null;
     const profile = this.profileDir();
     const join = (...parts: string[]) => (path ? path.join(...parts) : parts.join("/"));
     return {
@@ -222,7 +253,7 @@ export default class DshEmbedPlugin extends Plugin {
   checkServerInstall(): { ok: boolean; detail: string } {
     const req = nodeRequire();
     if (!req) return { ok: false, detail: "node unavailable" };
-    const fs = req("fs") as typeof import("fs");
+    const fs = req("fs") as NodeFs;
     const { pkgDir, nmLink, patchFile, join } = this.serverPaths();
     try {
       const pkgJson = JSON.parse(fs.readFileSync(join(pkgDir, "package.json"), "utf8")) as { version?: string };
@@ -246,7 +277,7 @@ export default class DshEmbedPlugin extends Plugin {
   installServerComponent(): { ok: boolean; message: string } {
     const req = nodeRequire();
     if (!req) return { ok: false, message: "Node 接口不可用（需要桌面端 Obsidian）" };
-    const fs = req("fs") as typeof import("fs");
+    const fs = req("fs") as NodeFs;
     const { pkgDir, nmLink, patchFile, join } = this.serverPaths();
     try {
       for (const [rel, content] of Object.entries(SERVER_FILES)) {
@@ -370,20 +401,20 @@ export default class DshEmbedPlugin extends Plugin {
       // One reused preview tab — clicking another file replaces its content.
       const leaf = workspace.getLeavesOfType(VIEW_TYPE_WEB_PREVIEW)[0] ?? workspace.getLeaf("tab");
       await leaf.setViewState({ type: VIEW_TYPE_WEB_PREVIEW, active: true, state: { path: absPath } });
-      workspace.revealLeaf(leaf);
+      await workspace.revealLeaf(leaf);
       return;
     }
     const leaf = workspace.getLeaf(false);
     if (!leaf) return;
     await leaf.openFile(file, ext === "md" ? { eState: { mode: "preview" } } : undefined);
-    workspace.revealLeaf(leaf);
+    await workspace.revealLeaf(leaf);
   }
 
   // ---------------------------------------------------------------------
   // Selection → annotate → deliver
   // ---------------------------------------------------------------------
 
-  private openAnnotate(editor: Editor, view: MarkdownView | unknown): void {
+  private openAnnotate(editor: Editor): void {
     const selection = editor.getSelection();
     const from = editor.getCursor("from");
     const to = editor.getCursor("to");
@@ -517,7 +548,7 @@ export default class DshEmbedPlugin extends Plugin {
       leaf = workspace.getRightLeaf(false) ?? undefined;
       if (leaf) await leaf.setViewState({ type: VIEW_TYPE_DSH_EMBED, active: true });
     }
-    if (leaf) workspace.revealLeaf(leaf);
+    if (leaf) await workspace.revealLeaf(leaf);
   }
 
   reloadViews(): void {
@@ -542,7 +573,7 @@ class DshEmbedSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "DeepSeek Harness (Embed)" });
+    new Setting(containerEl).setName("Server").setHeading();
 
     // Server component status + installer
     const state = this.plugin.checkServerInstall();

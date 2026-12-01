@@ -13,7 +13,7 @@ Desktop only: the plugin talks to the DSH server you already run, through Electr
 
 ## Requirements
 
-- Desktop Obsidian **1.5.0+**.
+- Desktop Obsidian **1.7.2+**.
 - DeepSeek Harness installed, with its web server running (`dsh web`, default `http://127.0.0.1:3080`).
 
 ## Installation
@@ -93,7 +93,7 @@ them from a release.
 - 选中笔记里的文字后可以用命令面板或右键「发送到 DeepSeek Harness…」，附加说明后放进输入框或直接发送；
 - 复用你已有的 `dsh web` 进程，从日志里读取启动 token，服务重启后会自动刷新。
 
-要求：桌面版 Obsidian ≥ 1.5.0，本机已安装并运行 DeepSeek Harness（默认 `http://127.0.0.1:3080`）。Token 日志路径在 Windows/Linux 上需要改成你自己的 `dsh web` 日志位置。
+要求：桌面版 Obsidian ≥ 1.7.2，本机已安装并运行 DeepSeek Harness（默认 `http://127.0.0.1:3080`）。Token 日志路径在 Windows/Linux 上需要改成你自己的 `dsh web` 日志位置。
 
 ## License
 

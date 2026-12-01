@@ -168,7 +168,7 @@ var DshEmbedView = class extends import_obsidian.ItemView {
       });
       new import_obsidian.Notice("Starting DSH\u2026");
       for (let i = 0; i < 30; i++) {
-        await new Promise((r) => setTimeout(r, 1e3));
+        await new Promise((r) => window.setTimeout(r, 1e3));
         if (await this.probe(this.plugin.settings.serverUrl)) {
           await this.render();
           return;
@@ -226,7 +226,7 @@ var WebPreviewView = class extends import_obsidian2.ItemView {
     el.empty();
     el.addClass("dsh-embed-web-preview");
     if (!this.filePath) return;
-    const wv = document.createElement("webview");
+    const wv = el.createEl("webview");
     wv.setAttribute(
       "src",
       "file://" + this.filePath.split("/").map(encodeURIComponent).join("/")
@@ -251,7 +251,7 @@ var AnnotateModal = class extends import_obsidian3.Modal {
     contentEl.addClass("dsh-embed-annotate");
     const { relPath, fromLine, toLine, selection } = this.payload;
     contentEl.createEl("h3", { text: "\u53D1\u9001\u5230 DeepSeek Harness" });
-    contentEl.createEl("div", {
+    contentEl.createDiv({
       cls: "dsh-embed-annotate-src",
       text: `${relPath} \xB7 \u7B2C ${fromLine}\u2013${toLine} \u884C`
     });
@@ -594,9 +594,9 @@ function readLogTail(path) {
   try {
     const size = fs.fstatSync(fd).size;
     const start = Math.max(0, size - 1024 * 1024);
-    const buf = Buffer.alloc(size - start);
+    const buf = new Uint8Array(size - start);
     fs.readSync(fd, buf, 0, buf.length, start);
-    return buf.toString("utf8");
+    return new TextDecoder().decode(buf);
   } finally {
     fs.closeSync(fd);
   }
@@ -608,7 +608,11 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
   pending = null;
   queuedText = null;
   async onload() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    this.settings = Object.assign(
+      {},
+      DEFAULT_SETTINGS,
+      await this.loadData()
+    );
     this.registerView(VIEW_TYPE_DSH_EMBED, (leaf) => new DshEmbedView(leaf, this));
     this.registerView(VIEW_TYPE_WEB_PREVIEW, (leaf) => new WebPreviewView(leaf));
     this.addRibbonIcon("bot", "DeepSeek Harness", () => {
@@ -630,7 +634,7 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
       editorCheckCallback: (checking, editor, view) => {
         const sel = editor.getSelection();
         if (!sel || !sel.trim()) return false;
-        if (!checking) this.openAnnotate(editor, view);
+        if (!checking) this.openAnnotate(editor);
         return true;
       }
     });
@@ -639,7 +643,7 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
         const sel = editor.getSelection();
         if (!sel || !sel.trim()) return;
         menu.addItem((item) => {
-          item.setTitle("\u53D1\u9001\u5230 DeepSeek Harness\u2026").setIcon("bot").onClick(() => this.openAnnotate(editor, view));
+          item.setTitle("\u53D1\u9001\u5230 DeepSeek Harness\u2026").setIcon("bot").onClick(() => this.openAnnotate(editor));
         });
       })
     );
@@ -828,18 +832,18 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
     if (_DshEmbedPlugin.WEB_PREVIEW_EXTS.has(ext)) {
       const leaf2 = workspace.getLeavesOfType(VIEW_TYPE_WEB_PREVIEW)[0] ?? workspace.getLeaf("tab");
       await leaf2.setViewState({ type: VIEW_TYPE_WEB_PREVIEW, active: true, state: { path: absPath } });
-      workspace.revealLeaf(leaf2);
+      await workspace.revealLeaf(leaf2);
       return;
     }
     const leaf = workspace.getLeaf(false);
     if (!leaf) return;
     await leaf.openFile(file, ext === "md" ? { eState: { mode: "preview" } } : void 0);
-    workspace.revealLeaf(leaf);
+    await workspace.revealLeaf(leaf);
   }
   // ---------------------------------------------------------------------
   // Selection → annotate → deliver
   // ---------------------------------------------------------------------
-  openAnnotate(editor, view) {
+  openAnnotate(editor) {
     const selection = editor.getSelection();
     const from = editor.getCursor("from");
     const to = editor.getCursor("to");
@@ -957,7 +961,7 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
       leaf = workspace.getRightLeaf(false) ?? void 0;
       if (leaf) await leaf.setViewState({ type: VIEW_TYPE_DSH_EMBED, active: true });
     }
-    if (leaf) workspace.revealLeaf(leaf);
+    if (leaf) await workspace.revealLeaf(leaf);
   }
   reloadViews() {
     this.ready = false;
@@ -979,7 +983,7 @@ var DshEmbedSettingTab = class extends import_obsidian5.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "DeepSeek Harness (Embed)" });
+    new import_obsidian5.Setting(containerEl).setName("Server").setHeading();
     const state = this.plugin.checkServerInstall();
     new import_obsidian5.Setting(containerEl).setName("Server component (dsh-obsidian-embed)").setDesc(state.ok ? `\u2705 ${state.detail}` : `\u26A0\uFE0F ${state.detail}`).addButton(
       (btn) => btn.setButtonText(state.ok ? "\u91CD\u65B0\u5B89\u88C5 / \u4FEE\u590D" : "\u5B89\u88C5").onClick(() => {
