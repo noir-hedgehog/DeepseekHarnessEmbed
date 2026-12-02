@@ -4,6 +4,22 @@ Embed your running [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 
 Desktop only: the plugin talks to the DSH server you already run, through Electron/Node APIs.
 
+## Screenshots
+
+The panel is a normal sidebar tab: the full GUI in a narrow column, workspace and session pickers in
+the embed bar, and the vault registered as the agent's workspace.
+
+![The DeepSeek Harness panel in a right sidebar tab](docs/screenshots/panel.png)
+
+A conversation running inside the panel — the agent works on the vault, in the vault.
+
+![A conversation with the agent inside the sidebar panel](docs/screenshots/conversation.png)
+
+Send any selection from a note to the active session, from the editor context menu or the command
+palette:
+
+![Send selection to DeepSeek Harness in the editor context menu](docs/screenshots/send-selection.png)
+
 ## Features
 
 - **Sidebar panel** with the real DSH Web GUI, adapted to a narrow column: workspace and session pickers on top, zoom control in the ⚙ menu, sidebar rail hidden.
@@ -94,6 +110,8 @@ them from a release.
 - 复用你已有的 `dsh web` 进程，从日志里读取启动 token，服务重启后会自动刷新。
 
 要求：桌面版 Obsidian ≥ 1.7.2，本机已安装并运行 DeepSeek Harness（默认 `http://127.0.0.1:3080`）。Token 日志路径在 Windows/Linux 上需要改成你自己的 `dsh web` 日志位置。
+
+界面见上方 [Screenshots](#screenshots)（面板、会话、右键发送选段）。
 
 ## License
 

@@ -601,6 +601,11 @@ function readLogTail(path) {
     fs.closeSync(fd);
   }
 }
+function base64Url(text) {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
   settings = { ...DEFAULT_SETTINGS };
   views = /* @__PURE__ */ new Set();
@@ -943,7 +948,7 @@ var DshEmbedPlugin = class _DshEmbedPlugin extends import_obsidian5.Plugin {
     params.set("ob", "1");
     const vault = this.vaultRoot();
     if (vault) {
-      params.set("obVaultB64", Buffer.from(vault, "utf8").toString("base64url"));
+      params.set("obVaultB64", base64Url(vault));
     }
     if (token) params.set("token", token);
     return `${base}/?${params.toString()}`;

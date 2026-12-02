@@ -118,6 +118,16 @@ function readLogTail(path: string): string {
   }
 }
 
+/**
+ * base64url of a UTF-8 string, without Node's `Buffer`: the bundle carries no
+ * @types/node, so `Buffer` resolves to an unresolvable ("error") type there.
+ */
+function base64Url(text: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 /** One in-flight delivery waiting for the iframe bridge's ack. */
 interface PendingDelivery {
   mode: AnnotateAction;
@@ -525,7 +535,7 @@ export default class DshEmbedPlugin extends Plugin {
     if (vault) {
       // base64url: immune to URL-layer path corruption (spaces, unicode, '+')
       // that otherwise turns a real vault path into an ENOENT on the host.
-      params.set("obVaultB64", Buffer.from(vault, "utf8").toString("base64url"));
+      params.set("obVaultB64", base64Url(vault));
     }
     if (token) params.set("token", token);
     return `${base}/?${params.toString()}`;

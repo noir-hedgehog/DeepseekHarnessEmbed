@@ -1,7 +1,7 @@
 {
   "id": "dsh-embed",
   "name": "DeepSeek Harness (Embed)",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "minAppVersion": "1.7.2",
   "description": "Embed your running DeepSeek Harness Web GUI in a sidebar tab and use the vault as the agent's workspace.",
   "author": "noir-hedgehog",
